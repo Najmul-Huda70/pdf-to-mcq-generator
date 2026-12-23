@@ -1,0 +1,8 @@
+node_modules
+.next
+.env*
+!.env.example
+app/generated
+public/pdfjs
+next-env.d.ts
+*.tsbuildinfo

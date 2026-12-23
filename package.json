@@ -1,0 +1,30 @@
+{
+  "name": "mcq-web",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "postinstall": "node -e \"require('fs').cpSync('node_modules/pdfjs-dist/wasm','public/pdfjs',{recursive:true})\" && prisma generate",
+    "dev": "next dev",
+    "build": "prisma db push && next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@google/genai": "latest",
+    "@prisma/adapter-pg": "^7",
+    "@prisma/client": "^7",
+    "dotenv": "^17",
+    "next": "^16.5.3",
+    "pdfjs-dist": "^5",
+    "pg": "^8",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/pg": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "prisma": "^7",
+    "typescript": "^5"
+  }
+}

@@ -1,7 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+import { useEffect, useRef, useState } from "react";
 
 export default function Admin() {
   const [password, setPassword] = useState("");
@@ -11,8 +9,18 @@ export default function Admin() {
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [list, setList] = useState<{ total: number; mcqs: any[] } | null>(null);
-  const [flagged, setFlagged] = useState(true);
+  const [view, setView] = useState({ filter: "draft", skip: 0 });
+  const [info, setInfo] = useState<any>(null);
   const stop = useRef(false);
+
+  useEffect(() => {
+    if (!password) return;
+    const t = setInterval(async () => {
+      const r = await api("/api/admin");
+      if (!r.error) setInfo(r);
+    }, 10000);
+    return () => clearInterval(t);
+  }, [password]);
 
   const add = (s: string) => setLog((l) => [s, ...l].slice(0, 50));
   async function api(url: string, init: RequestInit = {}) {
@@ -30,8 +38,11 @@ export default function Admin() {
       const url = URL.createObjectURL(file);
       const pdf = await pdfjs.getDocument({ url, wasmUrl: "/pdfjs/" }).promise;
       add(`মোট page: ${pdf.numPages}`);
+      const book = `${file.name}-${file.size}`;
+      const have = (await api("/api/upload?book=" + encodeURIComponent(book))).numbers ?? [];
 
       for (let n = Math.max(from, 1); n <= Math.min(to, pdf.numPages) && !stop.current; n++) {
+        if (have.includes(n)) continue;
         const page = await pdf.getPage(n);
         const scale = 1600 / page.getViewport({ scale: 1 }).width;
         const viewport = page.getViewport({ scale });
@@ -44,37 +55,35 @@ export default function Admin() {
 
         const body = new FormData();
         body.set("image", blob, `page-${n}`);
-        body.set("book", `${file.name}-${file.size}`);
+        body.set("book", book);
         body.set("number", String(n));
-
-        for (let attempt = 1; ; attempt++) {
-          add(`Page ${n}: পড়ছে...`);
-          const r = await api("/api/process", { method: "POST", body });
-          if (!r.error) { add(`Page ${n}: ${r.skipped ? "আগেই হয়েছে" : r.saved + "টা MCQ"}`); break; }
-          add(`Page ${n}: ${r.status} ${r.error}`);
-          if (![429, 500, 503, 504].includes(r.status) || attempt === 5) { stop.current = true; break; }
-          await sleep(60000);
-          if (stop.current) break;
-        }
-        await sleep(4000);
+        const r = await api("/api/upload", { method: "POST", body });
+        if (r.error) { add(`Page ${n}: ${r.error}`); break; }
+        add(`Page ${n}: upload হয়েছে`);
       }
+      add("Upload শেষ হলে tab বন্ধ করতে পারেন");
       URL.revokeObjectURL(url);
     } catch (e: any) { add("Error: " + e.message); }
     setBusy(false);
   }
 
-  async function load(f = flagged) {
-    setFlagged(f);
-    const r = await api("/api/admin?filter=" + (f ? "flagged" : "all"));
+  async function load(filter = view.filter, skip = view.skip) {
+    const r = await api(`/api/admin?filter=${filter}&skip=${skip}`);
     if (r.error) return add(r.error);
-    setList(r);
+    setView({ filter, skip }); setList(r); setInfo(r);
+  }
+
+  async function save(q: any, published: boolean) {
+    const bookAnswer = q.bookAnswer ?? q.aiAnswer;
+    if (published && bookAnswer === null) return add("সঠিক উত্তর বাছুন");
+    const r = await api("/api/admin", { method: "PATCH", body: JSON.stringify({ ...q, bookAnswer, published }) });
+    if (r.error) return add(r.error);
+    add("Save হয়েছে");
+    load();
   }
 
   const edit = (i: number, patch: object) =>
     setList({ ...list!, mcqs: list!.mcqs.map((q, k) => (k === i ? { ...q, ...patch } : q)) });
-  const drop = (id: number) =>
-    setList((l) => l && { total: l.total - 1, mcqs: l.mcqs.filter((q) => q.id !== id) });
-
   return (
     <>
       <h1>PDF থেকে MCQ</h1>
@@ -86,20 +95,21 @@ export default function Admin() {
       <button disabled={!busy} onClick={() => (stop.current = true)}>Stop</button>
       <pre style={{ whiteSpace: "pre-wrap" }}>{log.join("\n")}</pre>
 
-      <h2>Review</h2>
-      <button onClick={() => load(true)}>সন্দেহজনক প্রশ্ন</button>
-      <button onClick={() => load(false)}>সব draft</button>
-      <button onClick={async () => {
-        const r = await api("/api/admin", { method: "POST" });
-        add(r.error ?? `${r.count}টা publish হয়েছে`);
-        load();
-      }}>মিল থাকা সব publish করুন</button>
-      {list && <p>বাকি: {list.total}</p>}
+      {info && <p>Page: {info.pages.map((p: any) => `${p.status} ${p._count}`).join(", ")}</p>}
+      {info?.errors.map((e: any) => <p className="warn" key={e.number}>Page {e.number}: {e.error}</p>)}
+      <button onClick={async () => { await api("/api/admin", { method: "POST" }); await api("/api/worker"); add("আবার চালু করা হলো"); }}>এখনই চালান / failed আবার পড়ুন</button>
+
+      <h2>MCQ</h2>
+      <button onClick={() => load("draft", 0)}>Draft (নিজে দেখুন)</button>
+      <button onClick={() => load("published", 0)}>Published</button>
+      {list && <p>{view.filter}: {list.total}</p>}
+      {view.skip > 0 && <button onClick={() => load(view.filter, view.skip - 20)}>আগের ২০টা</button>}
+      {list && view.skip + 20 < list.total && <button onClick={() => load(view.filter, view.skip + 20)}>পরের ২০টা</button>}
 
       {list?.mcqs.map((q, i) => (
         <section className="q" key={q.id}>
           <p>Page {q.page.number}, প্রশ্ন {q.questionNo} <a href={q.page.imageUrl} target="_blank">page-এর ছবি দেখুন</a></p>
-          <p className="warn">Tick: {q.bookAnswer === null ? "নেই" : String.fromCharCode(97 + q.bookAnswer)}, AI: {q.aiAnswer === null ? "নেই" : String.fromCharCode(97 + q.aiAnswer)}</p>
+          {q.note && <p className="warn">{q.note}</p>}
           <input aria-label="Topic" value={q.topic} onChange={(e) => edit(i, { topic: e.target.value })} />
           <textarea aria-label="Question" value={q.question} onChange={(e) => edit(i, { question: e.target.value })} />
           {q.options.map((o: string, k: number) => (
@@ -111,20 +121,12 @@ export default function Admin() {
             <option value="" disabled>সঠিক উত্তর বাছুন</option>
             {q.options.map((o: string, k: number) => <option key={k} value={k}>{String.fromCharCode(97 + k)}. {o}</option>)}
           </select>
-          <button onClick={async () => {
-            const bookAnswer = q.bookAnswer ?? q.aiAnswer;
-            if (bookAnswer === null) return add("সঠিক উত্তর বাছুন");
-            const r = await api("/api/admin", { method: "PATCH", body: JSON.stringify({ ...q, bookAnswer }) });
-            r.error ? add(r.error) : drop(q.id);
-          }}>Publish</button>
+          <button onClick={() => save(q, q.published)}>Save</button>
+          <button onClick={() => save(q, !q.published)}>{q.published ? "Draft-এ নিন" : "Publish"}</button>
           <button onClick={async () => {
             const r = await api("/api/admin?id=" + q.id, { method: "DELETE" });
-            r.error ? add(r.error) : drop(q.id);
-          }}>প্রশ্ন মুছুন</button>
-          <button onClick={async () => {
-            const r = await api("/api/admin?page=" + q.pageId, { method: "DELETE" });
             r.error ? add(r.error) : load();
-          }}>পুরো page মুছুন (আবার পড়াতে)</button>
+          }}>মুছুন</button>
         </section>
       ))}
     </>

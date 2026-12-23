@@ -13,6 +13,11 @@ model Page {
   number    Int
   imageUrl  String
   createdAt DateTime @default(now())
+  status    String   @default("done")
+  attempts  Int      @default(0)
+  error     String?
+  lockedAt  DateTime?
+  nextTryAt DateTime @default(now())
   mcqs      Mcq[]
 
   @@unique([book, number])
@@ -31,4 +36,5 @@ model Mcq {
   aiAnswer    Int?
   needsReview Boolean  @default(false)
   published   Boolean  @default(false)
+  note        String?
 }

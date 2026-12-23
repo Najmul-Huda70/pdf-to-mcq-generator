@@ -2,8 +2,6 @@
 
 Scanned MCQ বই থেকে AI দিয়ে প্রশ্ন বের করে, যাচাই করে, topic অনুযায়ী quiz হিসেবে দেখানোর web app।
 
-**Team:** Najmul Huda, Konok Foysal Hoque
-
 ## Features
 
 - PDF থেকে page ধরে ধরে MCQ extraction

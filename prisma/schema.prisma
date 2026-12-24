@@ -12,6 +12,7 @@ model Page {
   book      String
   number    Int
   imageUrl  String
+  title     String   @default("")
   createdAt DateTime @default(now())
   status    String   @default("done")
   attempts  Int      @default(0)

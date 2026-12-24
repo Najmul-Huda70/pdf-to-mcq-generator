@@ -42,3 +42,17 @@ button:disabled { opacity: .5; cursor: default; }
 .warn { color: var(--bad); }
 img { max-width: 100%; }
 @media (max-width: 600px) { .hero img { display: none; } }
+.narrow { max-width: 420px; margin: auto; }
+.editor { max-width: 520px; margin: auto; }
+label { display: block; font-weight: 700; font-size: 14px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: start; }
+.two[hidden] { display: none; }
+.four { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.on { background: var(--soft); color: var(--link); border-color: transparent; }
+.danger { background: #a82745; border-color: #a82745; color: #fff; }
+.soft { background: var(--soft); margin: 0 0 8px; }
+.row { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 6px 8px; border-radius: 5px; background: var(--soft); font-size: 14px; }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.item { display: block; width: 100%; margin: 0; padding: 8px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.item small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }

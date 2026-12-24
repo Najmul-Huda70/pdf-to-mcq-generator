@@ -19,8 +19,9 @@ export async function POST(req: Request) {
   const number = Number(form.get("number"));
   try {
     if (!(await prisma.page.findUnique({ where: { book_number: { book, number } } }))) {
-      const imageUrl = await uploadImage(form.get("image") as File);
-      await prisma.page.create({ data: { book, number, imageUrl, status: "pending" } });
+      const title = String(form.get("title") || "").trim().slice(0, 80) || book.replace(/\.pdf-\d+$/i, "");
+      const imageUrl = await uploadImage(form.get("image") as File, book, number);
+      await prisma.page.create({ data: { book, number, title, imageUrl, status: "pending" } });
     }
     after(work);
     return Response.json({ ok: true });
